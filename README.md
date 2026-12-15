@@ -105,9 +105,7 @@ The ledger is written to `<DSH_HOME>/token-ledger/ledger.json`.
 
 ### What DSH it needs
 
-**DSH `^0.2.0-rc.1`** — 0.2.0-rc.2 is the version this is currently verified against, and
-the floor is written as `0.2.0-rc.1` because that is how this ecosystem spells a
-prerelease range. The `^` puts the ceiling at `0.3.0`.
+**DSH `^0.2.0-rc.1 || ^0.3.0-rc.1`** since 1.1.3. This includes 0.3.0-rc.2 and retains support for the 0.2 line.
 
 This range is load-bearing rather than decorative: DSH compares it against the running
 harness at startup and **skips a plugin whose range excludes it**. `^0.1.2-rc.1` — the
@@ -504,7 +502,7 @@ that keep the install side true.
 
 - **Node:** ≥ 22.15.0 (the CLI decodes Zstandard frames). The host half itself
   needs nothing version-specific.
-- **DSH:** `^0.2.0-rc.1`, declared as optional peers on the five host packages it
+- **DSH:** `^0.2.0-rc.1 || ^0.3.0-rc.1`, declared as optional peers on the five host packages it
   binds to — see [What DSH it needs](#what-dsh-it-needs). Held against `0.2.0-rc.2`:
   DSH's own compatibility evaluator accepts this manifest, and every interface the two
   halves use — `ctx.on`, `ctx.inject`, `ctx.get`, `ctx.effect`, `commands.register`,

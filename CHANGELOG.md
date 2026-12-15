@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.3] - 2026-12-15
+
+### Fixed
+
+- Allow DSH 0.3 releases starting at 0.3.0-rc.1 to load the plugin. The engine
+  and all five optional host peer ranges still accept the 0.2 series. The ledger
+  format and accounting logic are unchanged.
+
 ## [1.1.2] - 2026-09-30
 
 ### Changed
