@@ -100,7 +100,7 @@ dsh --profile web --dump-config | grep token-ledger
 
 ### 需要的 DSH 版本
 
-从 1.1.3 起支持 **DSH `^0.2.0-rc.1 || ^0.3.0-rc.1`**，覆盖 0.3.0-rc.2 并保留 0.2 系列支持。
+从 1.1.4 起支持 **DSH `^0.2.0-rc.1 || ^0.3.0-rc.1 || ^0.4.0-rc.1`**，覆盖 0.4.0-rc.1，并保留 0.2 与 0.3 系列支持。
 
 这个区间是有实际约束力的，不是装饰：DSH 在启动时会拿它与正在运行的宿主比对，
 **区间不覆盖当前版本就直接跳过该插件**。1.0.0 带的 `^0.1.2-rc.1` 不满足 `0.2.0-rc.2`，
@@ -413,11 +413,12 @@ false` 关闭启动时的磁盘折叠；`backfill: false` 则两个都关，账�
 ## 兼容性
 
 - **Node：** ≥ 22.15.0（CLI 需要解码 Zstandard 帧）。宿主端本身没有版本相关要求。
-- **DSH：** `^0.2.0-rc.1 || ^0.3.0-rc.1`，以对五个宿主包的可选 peer 形式声明——见
-  [需要的 DSH 版本](#需要的-dsh-版本)。已对照 `0.2.0-rc.2` 核过：DSH 自带的兼容性判定
+- **DSH：** `^0.2.0-rc.1 || ^0.3.0-rc.1 || ^0.4.0-rc.1`，以对五个宿主包的可选 peer 形式声明——见
+  [需要的 DSH 版本](#需要的-dsh-版本)。已对照 `0.4.0-rc.1` 核过：DSH 自带的兼容性判定
   接受本清单，且两半用到的每个接口——`ctx.on`、`ctx.inject`、`ctx.get`、`ctx.effect`、
-  `commands.register`、`sessionPersistence.list()/inspect()`，以及 `settings.section`
-  槽位配合 `ctx.slots.inject`/`ctx.slots.register`——在 `0.2.0` 线上形状未变。
+  `commands.register`、`sessionPersistence.list()` 以及 0.4 的 `open(id, 'read')`/`read()`
+  读句柄（旧版 `inspect()`/`load()` 路径仍兼容），以及 `settings.section` 槽位配合
+  `ctx.slots.inject`/`ctx.slots.register`——在 0.4 线上可用。
   [`docs/VERIFICATION.md`](docs/VERIFICATION.md) 记录的是上一次完整的应用内实测，
   那一次跑在 `0.1.2-rc.1` 上。
 - **Profile：** 任意。没有 profile 相关代码。
@@ -436,7 +437,7 @@ dsh plugin --profile web remove @chenmiao8563/dsh-token-ledger
 
 ```bash
 npm install         # 两个 devDependency：react 与 react-dom，供渲染测试使用
-npm test            # 297 个测试，14 个文件
+npm test            # 302 个测试，14 个文件
 npm run verify      # 打包不变式（零依赖、无安装脚本、无裸模块说明符）
 ```
 

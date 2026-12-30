@@ -105,7 +105,7 @@ The ledger is written to `<DSH_HOME>/token-ledger/ledger.json`.
 
 ### What DSH it needs
 
-**DSH `^0.2.0-rc.1 || ^0.3.0-rc.1`** since 1.1.3. This includes 0.3.0-rc.2 and retains support for the 0.2 line.
+**DSH `^0.2.0-rc.1 || ^0.3.0-rc.1 || ^0.4.0-rc.1`** since 1.1.4. This includes 0.4.0-rc.1 and retains support for the 0.2 and 0.3 lines.
 
 This range is load-bearing rather than decorative: DSH compares it against the running
 harness at startup and **skips a plugin whose range excludes it**. `^0.1.2-rc.1` — the
@@ -502,12 +502,13 @@ that keep the install side true.
 
 - **Node:** ≥ 22.15.0 (the CLI decodes Zstandard frames). The host half itself
   needs nothing version-specific.
-- **DSH:** `^0.2.0-rc.1 || ^0.3.0-rc.1`, declared as optional peers on the five host packages it
-  binds to — see [What DSH it needs](#what-dsh-it-needs). Held against `0.2.0-rc.2`:
-  DSH's own compatibility evaluator accepts this manifest, and every interface the two
-  halves use — `ctx.on`, `ctx.inject`, `ctx.get`, `ctx.effect`, `commands.register`,
-  `sessionPersistence.list()/inspect()`, and the `settings.section` slot with
-  `ctx.slots.inject`/`ctx.slots.register` — is unchanged in the `0.2.0` line.
+- **DSH:** `^0.2.0-rc.1 || ^0.3.0-rc.1 || ^0.4.0-rc.1`, declared as optional peers on the five
+  host packages it binds to — see [What DSH it needs](#what-dsh-it-needs). Held against
+  `0.4.0-rc.1`: DSH's own compatibility evaluator accepts this manifest, and every interface
+  the two halves use — `ctx.on`, `ctx.inject`, `ctx.get`, `ctx.effect`, `commands.register`,
+  `sessionPersistence.list()` with the 0.4 `open(id, 'read')`/`read()` handle (the older
+  `inspect()`/`load()` path is still supported), and the `settings.section` slot with
+  `ctx.slots.inject`/`ctx.slots.register` — works on the 0.4 line.
   [`docs/VERIFICATION.md`](docs/VERIFICATION.md) records the last full in-app run, which
   was on `0.1.2-rc.1`.
 - **Profiles:** any. There is no profile-specific code.
@@ -529,7 +530,7 @@ The ledger file is left alone on purpose — delete
 
 ```bash
 npm install         # devDependencies only: react, react-dom, and the slot registry DSH runs
-npm test            # 297 tests in 14 files
+npm test            # 302 tests in 14 files
 npm run verify      # packaging invariants (dependency-free, no install scripts, no bare imports)
 ```
 

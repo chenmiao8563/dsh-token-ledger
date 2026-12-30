@@ -215,6 +215,40 @@ test('backfills stored sessions, cutting only a fork prefix', async () => {
   }
 })
 
+test('backfills DSH 0.4 snapshots through read handles', async () => {
+  const closed = []
+  const persistence = {
+    list: async () => [
+      { header: { id: 'sess-alpha', cwd: 'D:\\from-snapshot' }, revision: 'rev-1' },
+      { header: { id: 'sess-beta', parentSession: 'sess-parent' }, revision: 'rev-2' },
+    ],
+    open: async (id, access) => {
+      assert.equal(access, 'read', 'backfill must never claim write ownership')
+      const isBeta = id === 'sess-beta'
+      return {
+        header: isBeta ? { id, parentSession: 'sess-parent' } : { id, cwd: 'D:\\from-handle' },
+        inheritedEventCount: isBeta ? BETA_INHERITED : 0,
+        read: async () => ({ eventState: 'shared-frozen', events: withSeq(isBeta ? BETA_EVENTS : ALPHA_EVENTS) }),
+        close: async () => {
+          closed.push(id)
+        },
+      }
+    },
+  }
+  const mounted = await mount({ persistence })
+  try {
+    await mounted.harness.dispose()
+    const snapshot = loadLedger(ledgerPaths(mounted.home, {}).ledger)
+    assert.equal(snapshot.totals.totalTokens, 6220 + 15)
+    assert.equal(snapshot.totals.calls, 6)
+    assert.equal(snapshot.sessions.find((session) => session.sessionId === 'sess-beta').totalTokens, 15)
+    assert.equal(snapshot.sessions.find((session) => session.sessionId === 'sess-alpha').cwd, 'D:\\from-handle')
+    assert.deepEqual(closed.sort(), ['sess-alpha', 'sess-beta'])
+  } finally {
+    mounted.cleanup()
+  }
+})
+
 test('a resume without a parent is folded in full', async () => {
   const resumeEvents = withSeq([...ALPHA_EVENTS.slice(0, 5), { type: 'session/end-seed', seq: 5, time: DAY3, data: {} }])
   const persistence = {
@@ -331,6 +365,32 @@ test('a fork with an unusable declared cut is folded whole, with a warning', asy
         ([level, args]) => level === 'warn' && String(args[0]).includes('no usable inheritance boundary'),
       ),
       JSON.stringify(mounted.harness.logs),
+    )
+  } finally {
+    mounted.cleanup()
+  }
+})
+
+test('an unseeded fork carries no prefix and is folded without a boundary warning', async () => {
+  const persistence = {
+    list: async () => [{ header: { id: 'sess-fork', parentSession: 'sess-parent', isSeeded: false } }],
+    open: async (id) => ({
+      header: { id, parentSession: 'sess-parent', isSeeded: false },
+      inheritedEventCount: 0,
+      read: async () => ({ events: withSeq(ALPHA_EVENTS) }),
+      close: async () => {},
+    }),
+  }
+  const mounted = await mount({ persistence })
+  try {
+    await mounted.harness.dispose()
+    const snapshot = loadLedger(ledgerPaths(mounted.home, {}).ledger)
+    assert.equal(snapshot.totals.totalTokens, 6220)
+    assert.equal(
+      mounted.harness.logs.some(
+        ([level, args]) => level === 'warn' && String(args[0]).includes('no usable inheritance boundary'),
+      ),
+      false,
     )
   } finally {
     mounted.cleanup()
@@ -581,6 +641,25 @@ test('a broken persistence service degrades to a warning', async () => {
   }
 })
 
+test('a persistence service with no reader warns once instead of failing per session', async () => {
+  const persistence = {
+    list: async () => [{ header: { id: 'sess-alpha' } }, { header: { id: 'sess-beta' } }],
+  }
+  const mounted = await mount({ persistence })
+  try {
+    const warnings = mounted.harness.logs.filter(
+      ([level, args]) => level === 'warn' && String(args[0]).includes('no readable stored-session interface'),
+    )
+    assert.equal(warnings.length, 1)
+    const perSession = mounted.harness.logs.filter(
+      ([level, args]) => level === 'warn' && String(args[0]).includes('could not read stored session'),
+    )
+    assert.equal(perSession.length, 0)
+  } finally {
+    mounted.cleanup()
+  }
+})
+
 test('an unreadable stored session does not stop the others', async () => {
   const persistence = {
     list: async () => [{ id: 'sess-bad' }, { id: 'sess-alpha' }],
@@ -663,6 +742,60 @@ function writeSessionLog(home, sessionId, events) {
   writeFileSync(path, encodeSessionLog(withSeq(events), { eventsPerFrame: 3 }))
   return path
 }
+
+test('a session with migrated log generations is folded once from the newest', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'token-ledger-logs-'))
+  try {
+    writeSessionLog(home, 'sess-disk', ALPHA_EVENTS)
+    const directory = join(home, 'sessions', '--C-proj--', 'sess-disk')
+    const v3 = join(directory, 'session.v3.jsonl.zstd')
+    const v4 = join(directory, 'session.v4.jsonl.zstd')
+    writeFileSync(v3, encodeSessionLog(withSeq(ALPHA_EVENTS), { eventsPerFrame: 3 }))
+    writeFileSync(v4, encodeSessionLog(withSeq([...ALPHA_EVENTS, ...EXTRA_STEP]), { eventsPerFrame: 3 }))
+
+    const mounted = await mount({ home })
+    await mounted.settle()
+    await mounted.harness.dispose()
+
+    const snapshot = loadLedger(ledgerPaths(home, {}).ledger)
+    assert.equal(snapshot.totals.totalTokens, 6220 + 15, 'only the v4 log counts, and it counts once')
+    assert.equal(snapshot.totals.calls, 6)
+    assert.equal(snapshot.sessions.length, 1)
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
+test('a continuation-only fork log is folded without a boundary warning', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'token-ledger-logs-'))
+  try {
+    const header = {
+      type: 'session',
+      version: 4,
+      id: 'sess-fork',
+      createdAt: DAY3,
+      cwd: 'C:\\proj',
+      parentSession: 'sess-parent',
+      isSeeded: false,
+    }
+    writeSessionLog(home, 'sess-fork', [header, ...ALPHA_EVENTS])
+
+    const mounted = await mount({ home })
+    await mounted.settle()
+    await mounted.harness.dispose()
+
+    const snapshot = loadLedger(ledgerPaths(home, {}).ledger)
+    assert.equal(snapshot.totals.totalTokens, 6220)
+    assert.equal(
+      mounted.harness.logs.some(
+        ([level, args]) => level === 'warn' && String(args[0]).includes('no usable inheritance boundary'),
+      ),
+      false,
+    )
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+})
 
 test('folds the history already on disk, with no host service to ask', async () => {
   const home = mkdtempSync(join(tmpdir(), 'token-ledger-logs-'))

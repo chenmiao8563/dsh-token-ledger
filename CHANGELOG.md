@@ -4,6 +4,38 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.4] - 2026-12-30
+
+### Fixed
+
+- **DSH 0.4.0-rc.1 can load the plugin again.** `engines.dsh`, all five optional
+  host peer ranges and `dsh.compatibility.dshReleases` now declare `^0.4.0-rc.1`
+  beside the 0.2 and 0.3 lines; the ledger format and counting semantics are
+  unchanged.
+
+- **Stored-session backfill follows DSH 0.4's `sessionPersistence` API.** 0.4
+  returns snapshots with a `header` from `list()` and exposes events through
+  `open(id, 'read')` → `read()` → `close()`, with no `inspect()`/`load()`. The
+  backfill reads either generation, releases every read handle, and warns once
+  when a service exposes neither reader.
+
+- **A forked session with `isSeeded: false` is folded without a boundary
+  warning.** DSH 0.3+/0.4 keep only the fork's own continuation in its log, so
+  there is no parent prefix to cut; the old warning claimed otherwise even
+  though folding the log whole was already correct.
+
+- **A session directory with several log generations is folded once from the
+  highest version.** DSH migration leaves `session.jsonl.zstd`,
+  `session.v3.jsonl.zstd` and `session.v4.jsonl.zstd` side by side; the walk now
+  selects only the newest format instead of treating the older files as extra
+  rows of the same session.
+
+### Verified
+
+- 302 tests in 14 files and 81 packaging checks, both passing.
+- Rebuilt against the local DSH home: 473 session logs selected for 473 unique
+  sessions (down from 503 files before the dedupe), with zero boundary warnings.
+
 ## [1.1.3] - 2026-12-15
 
 ### Fixed
